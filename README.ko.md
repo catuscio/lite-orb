@@ -62,4 +62,6 @@ orb.pulse(); // 탭, 전송, 완료 같은 단발 반응. 세기는 0~1
 - `@catuscio/lite-orb/audio`의 `audioEnergy`는 이미 연결된 분석 노드의 음량을 읽습니다. 마이크를 켜거나 소리를 전송하지 않습니다.
 - [전체 옵션](README.md#controls)과 [개발 방법](README.md#develop)을 참고하세요.
 
+`main`에 푸시하면 테스트를 포함한 이미지 빌드가 통과한 뒤 [orb.catuscio.dev](https://orb.catuscio.dev/)에 자동으로 배포됩니다.
+
 시각 디자인은 [UV의 Voice Orb](https://github.com/imuvrays1/voice-orb)에서 영감을 받았습니다. [MIT](LICENSE) © 2026 catuscio

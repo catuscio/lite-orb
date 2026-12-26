@@ -144,7 +144,7 @@ npm test
 npm run demo
 ```
 
-Open [localhost](http://127.0.0.1:4173/). The demo runs locally. Tests cover frame budgets, resolution, sharing, context recovery, fallback, teardown and synthetic audio input.
+Open [localhost](http://127.0.0.1:4173/). The demo runs locally. Every push to `main` builds the Dockerfile, which runs the tests, and deploys the playground to [orb.catuscio.dev](https://orb.catuscio.dev/). Tests cover frame budgets, resolution, sharing, context recovery, fallback, teardown and synthetic audio input.
 
 ## Credits
 
