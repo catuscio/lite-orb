@@ -103,6 +103,7 @@ function surface(canvas) {
     canvas.addEventListener("webglcontextrestored", restore);
     return {
         clients,
+        available: () => !!program,
         draw(dest, copy, palette, time, mode, energy) {
             if (!program || context.isContextLost())
                 return false;
@@ -221,6 +222,12 @@ export function attachOrb(canvas, initial = {}) {
         const interval = 1000 / budget.fps(pace());
         // Aim just before the next eligible vsync. Never queue a burst to catch up.
         due = now - due >= interval ? now + interval : due + interval;
+        // Some embedded views coalesce timers aggressively. Align busy animation
+        // to the browser clock, but keep the timer wake-up for low-power idle.
+        if (pace() === "active" && interval <= 50) {
+            frame = requestAnimationFrame(tick);
+            return;
+        }
         timer = window.setTimeout(() => {
             frame = requestAnimationFrame(tick);
         }, Math.max(0, due - performance.now() - 500 / budget.hz));
@@ -229,6 +236,10 @@ export function attachOrb(canvas, initial = {}) {
         if (stopped())
             return;
         const now = performance.now();
+        if (now + 500 / budget.hz < due) {
+            frame = requestAnimationFrame(tick);
+            return;
+        }
         const seconds = Math.min(now - last, Math.max(150, 1000 / budget.fps(pace()) + 50)) /
             1000;
         const value = config.energy?.() ?? Number(!!config.working);
@@ -253,6 +264,12 @@ export function attachOrb(canvas, initial = {}) {
         if (disposed)
             return;
         resize();
+        // Invalidate the marker even if WebKit suspended this view before loss.
+        if (!gpu?.available()) {
+            delete canvas.dataset.renderer;
+            copy?.clearRect(0, 0, canvas.width, canvas.height);
+            return;
+        }
         if (!visible || document.hidden)
             return;
         if (reduced.matches)
