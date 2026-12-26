@@ -1,0 +1,41 @@
+{
+  "name": "@catuscio/lite-orb",
+  "version": "0.1.0",
+  "description": "Adaptive WebGL2 status orb with a static gradient fallback",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.ko.md"
+  ],
+  "exports": {
+    ".": "./dist/orb.js",
+    "./react": "./dist/react.js",
+    "./audio": "./dist/audio.js",
+    "./quality": "./dist/quality.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/*.mjs",
+    "demo": "npm run build && node demo.mjs",
+    "prepare": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "@types/react": "19.3.4"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/catuscio/lite-orb.git"
+  },
+  "homepage": "https://catuscio.github.io/lite-orb/"
+}
