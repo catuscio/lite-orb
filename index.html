@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Try Lite Orb, an adaptive WebGL2 status orb. Explore its palettes, movement and rendering budget.">
+  <title>Lite Orb · Playground</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle fill='%23fe8504' cx='16' cy='16' r='15'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #faf9f7;
+      --ink: #1c1b19;
+      --muted: #64615c;
+      --line: #dbd9d4;
+      --rail: #eceae5;
+      --selected: #fff;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+    :root[data-dark] {
+      color-scheme: dark;
+      --paper: #131416;
+      --ink: #f5f4ef;
+      --muted: #b4b4b3;
+      --line: #383a3d;
+      --rail: #222427;
+      --selected: #414347;
+    }
+    * { box-sizing: border-box }
+    body {
+      margin: auto;
+      width: min(1220px, 91%);
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, select, input, a { color: inherit; font: inherit; cursor: pointer; accent-color: var(--ink); }
+    button, select { border: 0; background: none; padding: 0; }
+    button:disabled { cursor: default; opacity: 0.55; }
+    :focus-visible { outline: 3px solid #5685fd; outline-offset: 4px; }
+    header, nav, .brand, a, .row, #copy, #motion { display: flex; align-items: center; gap: 10px; }
+    header, .row { justify-content: space-between; }
+    header { height: 84px; border-bottom: 1px solid var(--line); }
+    .brand { font-weight: 650; letter-spacing: -0.06em; font-size: 23px; }
+    nav { gap: 24px; }
+    a { text-decoration: none; font-weight: 550; font-size: 14px; gap: 6px; }
+    a:hover { text-decoration: underline; }
+    #theme { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); }
+    #theme:hover { background: var(--rail); }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(350px, 34%);
+      gap: 7%;
+      min-height: calc(100svh - 84px);
+      align-items: center;
+      padding: 48px 2% 64px 0;
+    }
+    .stage {
+      position: relative; display: grid; place-items: center;
+      min-width: 0; padding: 18px 0 24px;
+      background:
+        linear-gradient(var(--line),var(--line)) left top / 14px 1px,
+        linear-gradient(var(--line),var(--line)) right top / 14px 1px,
+        linear-gradient(var(--line),var(--line)) left bottom / 14px 1px,
+        linear-gradient(var(--line),var(--line)) right bottom / 14px 1px,
+        linear-gradient(var(--line),var(--line)) left top / 1px 14px,
+        linear-gradient(var(--line),var(--line)) right top / 1px 14px,
+        linear-gradient(var(--line),var(--line)) left bottom / 1px 14px,
+        linear-gradient(var(--line),var(--line)) right bottom / 1px 14px;
+      background-repeat: no-repeat;
+    }
+    #orb { width: min(84%, 57svh, 530px); aspect-ratio: 1; }
+    .stage-top { width: calc(100% - 52px); }
+    .micro { text-transform: uppercase; font: 11px/1.5 var(--mono); letter-spacing: .08em; color: var(--muted); }
+    #motion { font-size: 13px; gap: 7px; min-height: 36px; }
+    #motion::before { content:""; width: 4px; height: 10px; border-inline: 3px solid currentColor; }
+    #motion[aria-pressed="true"]::before { width: 0; height: 0; border: 6px solid transparent; border-left: 10px solid currentColor; border-right: 0; }
+    #motion:disabled::before { display: none; }
+    dl { display: flex; margin: 16px 0 0; text-align: center; width: 100%; justify-content: center; }
+    dl > div { width: 30%; }
+    dl > div + div { border-left: 1px solid var(--line); }
+    dd { margin: 3px 0 0; font: 14px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+    h1 { font-size: clamp(42px, 4.3vw, 62px); font-weight: 570; letter-spacing: -.065em; line-height: 1.05; margin: 0; }
+    p { margin: 12px 0 30px; color: var(--muted); font-size: 16px; text-wrap: pretty; }
+    fieldset { padding: 0; margin: 0 0 24px; border: 0; min-width: 0; }
+    legend, .row label { padding: 0; font-weight: 550; font-size: 14px; }
+    legend { margin-bottom: 12px; }
+    #palettes { display: flex; justify-content: space-between; }
+    #palettes button { display: grid; justify-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 46px; }
+    #palettes span { border-radius: 50%; width: clamp(36px, 4vw, 44px); aspect-ratio: 1; margin: 5px; }
+    #palettes [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+    #palettes [aria-pressed="true"] span { outline: 2px solid var(--ink); outline-offset: 3px; }
+    #states { display: flex; padding: 4px; background: var(--rail); border-radius: 12px; }
+    #states button { flex: 1; border-radius: 9px; height: 36px; color: var(--muted); font-size: 14px; }
+    #states [aria-pressed="true"] { color: var(--ink); background: var(--selected); box-shadow: 0 1px 4px #0001; font-weight: 550; }
+    select { font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 145px; }
+    option { background: var(--paper); }
+    .frame { margin: 20px 0 8px; }
+    output { font: 13px var(--mono); }
+    input { margin: 0; width: 100%; }
+    #copy { justify-content: center; color: var(--paper); background: var(--ink); width: 100%; height: 48px; border-radius: 12px; margin-top: 24px; font-weight: 550; }
+    #copy:hover { opacity: 0.86; }
+    #snippet { padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); font: 13px/1.5 var(--mono); }
+    @media(max-width: 780px) {
+      body { width: min(92%, 530px); }
+      header { height: 66px; }
+      main { grid-template-columns: minmax(0,1fr); gap: 28px; padding: 26px 0 40px; }
+      #orb { width: min(74%, 36svh); }
+      .stage { padding: 6px 0 16px; }
+      .stage-top { width: calc(100% - 34px); }
+      .micro { font-size: 10px; }
+      dl { margin-top: 8px; }
+      dd { font-size: 12px; }
+      dl > div { width: 33%; }
+      p { margin-bottom: 20px; }
+      nav { gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65">
+        <circle cx="15" cy="15" r="13"/>
+        <ellipse cx="15" cy="15" rx="8" ry="13" transform="rotate(35 15 15)"/>
+        <ellipse cx="15" cy="15" rx="3" ry="13" transform="rotate(35 15 15)"/>
+      </svg>
+      lite-orb
+    </div>
+    <nav>
+      <button id="theme" aria-label="Dark background" aria-pressed="false" title="Toggle dark background">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M10,2a8,8 0 0,1 0,16Z" fill="currentColor"/></svg>
+      </button>
+      <a href="https://github.com/catuscio/lite-orb">GitHub <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13 13 3 M4 3h9v9"/></svg></a>
+    </nav>
+  </header>
+  <main>
+    <section class="stage" aria-label="Live preview">
+      <div class="row stage-top">
+        <span class="micro" id="renderer">Initializing</span>
+        <button id="motion" aria-pressed="false" aria-label="Pause animation">Pause</button>
+      </div>
+      <div id="orb" aria-hidden="true"></div>
+      <dl>
+        <div><dt class="micro">Target FPS</dt><dd id="fps">—</dd></div>
+        <div><dt class="micro">Buffer</dt><dd id="size">—</dd></div>
+        <div><dt class="micro">Refresh</dt><dd id="hz">—</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="title">
+      <h1 id="title">Playground</h1>
+      <p>Shape a WebGL orb and watch its rendering budget adapt to your display.</p>
+      <fieldset>
+        <legend>Palette</legend>
+        <div id="palettes"></div>
+      </fieldset>
+      <fieldset>
+        <legend>State</legend>
+        <div id="states">
+          <button data-state="idle">Idle</button>
+          <button data-state="working">Working</button>
+          <button data-state="interrupted">Interrupted</button>
+        </div>
+      </fieldset>
+      <div class="row">
+        <label for="quality">Quality</label>
+        <select id="quality">
+          <option value="auto">Auto</option>
+          <option value="eco">Eco</option>
+          <option value="balanced">Balanced</option>
+          <option value="performance">Performance</option>
+          <option value="cinematic">Cinematic</option>
+        </select>
+      </div>
+      <div class="row frame">
+        <label for="limit">Frame rate limit</label>
+        <output for="limit" id="value"></output>
+      </div>
+      <input type="range" id="limit" min="12" max="120" step="1" value="60">
+      <button id="copy">
+        <svg width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 18 18"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M4 12h-.5A1.5 1.5 0 0 1 2 10.5v-7A1.5 1.5 0 0 1 3.5 2h7A1.5 1.5 0 0 1 12 3.5V4"/></svg>
+        <span aria-live="polite">Copy code</span>
+      </button>
+      <pre id="snippet" hidden></pre>
+    </section>
+  </main>
+  <script type="module">
+    import { createOrb, orbPalettes, orbBackground } from "./dist/orb.js";
+    const $ = (id) => document.getElementById(id);
+    const config = {palette:"citrus", mode:"ready", working:true, quality:"auto", maxFPS:60, covered:false};
+    const orb = createOrb($("orb"), config);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const motion = $("motion");
+    const copyLabel = $("copy").querySelector("span");
+    let timer;
+    for (const key of Object.keys(orbPalettes)) {
+      const button = document.createElement("button");
+      const swatch = document.createElement("span");
+      swatch.style.background = orbBackground(key);
+      button.append(swatch, key[0].toUpperCase() + key.slice(1));
+      button.dataset.palette = key;
+      button.onclick = () => set({palette:key});
+      $("palettes").append(button);
+    }
+    const states = [...$("states").children];
+    for (const button of states) {
+      button.onclick = () => set({
+        working: button.dataset.state === "working",
+        mode: button.dataset.state === "interrupted" ? "interrupted" : "ready",
+      });
+    }
+    $("quality").onchange = (e) => set({quality:e.target.value});
+    $("limit").oninput = (e) => set({maxFPS:e.target.valueAsNumber});
+    $("theme").onclick = () => {
+      const dark = document.documentElement.toggleAttribute("data-dark");
+      $("theme").setAttribute("aria-pressed", dark);
+    };
+    motion.onclick = () => set({covered: !config.covered});
+    function set(next) {
+      Object.assign(config, next);
+      orb.update(next);
+      render();
+    }
+    function render() {
+      const state = config.working ? "working" : config.mode === "ready" ? "idle" : "interrupted";
+      for (const b of states) b.setAttribute("aria-pressed", b.dataset.state === state);
+      for (const b of $("palettes").children) b.setAttribute("aria-pressed", b.dataset.palette === config.palette);
+      $("value").value = config.maxFPS + " fps";
+      $("limit").value = config.maxFPS;
+      $("quality").value = config.quality;
+      motion.setAttribute("aria-pressed", config.covered);
+      clearTimeout(timer);
+      copyLabel.textContent = "Copy code";
+      $("snippet").hidden = true;
+      stats();
+    }
+    function stats() {
+      if (document.hidden) return;
+      const { fps, size, hz, renderer } = orb.stats();
+      const gpu = renderer === "webgl2";
+      motion.disabled = reduced.matches || !gpu;
+      const write = (id, value) => {
+        if ($(id).textContent !== value) $(id).textContent = value;
+      };
+      write("motion", !gpu ? "Static" : reduced.matches ? "Reduced motion" : config.covered ? "Resume" : "Pause");
+      write("renderer", gpu ? "WebGL 2" : "CSS fallback");
+      write("fps", motion.disabled || config.covered ? "0" : String(Math.round(fps)));
+      write("size", gpu && size ? size + " × " + size : "—");
+      write("hz", gpu && hz ? "≈ " + Math.round(hz) + " Hz" : "—");
+    }
+    $("copy").onclick = async () => {
+      const source = [
+        'import { createOrb } from "@catuscio/lite-orb";',
+        '',
+        'const orb = createOrb(document.querySelector("#orb"), ' + JSON.stringify(config, null, 2) + ');',
+      ].join("\n");
+      try {
+        await navigator.clipboard.writeText(source);
+        copyLabel.textContent = "Copied";
+      } catch {
+        $("snippet").textContent = source;
+        $("snippet").hidden = false;
+        copyLabel.textContent = "Copy manually";
+      }
+      clearTimeout(timer);
+      timer = setTimeout(() => {copyLabel.textContent = "Copy code"}, 2000);
+    };
+    render();
+    const poll = setInterval(stats, 500);
+    window.addEventListener("pagehide", (event) => {
+      if (!event.persisted) {
+        clearInterval(poll);
+        orb.destroy();
+      }
+    });
+  </script>
+</body>
+</html>
