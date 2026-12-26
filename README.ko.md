@@ -9,7 +9,7 @@
 ## 설치와 사용
 
 ```sh
-npm install https://github.com/catuscio/lite-orb/releases/download/v0.1.0/catuscio-lite-orb-0.1.0.tgz
+npm install https://github.com/catuscio/lite-orb/releases/download/v0.1.1/catuscio-lite-orb-0.1.1.tgz
 ```
 
 가로와 세로가 같은 요소를 준비합니다. 오브는 장식용이므로 상태를 설명하는 텍스트도 제공하세요.

@@ -2,7 +2,7 @@
 
 An adaptive WebGL2 status indicator for the web. Give it a square, a palette and a state. The core has no runtime dependencies. React and audio input are optional.
 
-[**Try the playground**](https://catuscio.github.io/lite-orb/) · [Download v0.1.0](https://github.com/catuscio/lite-orb/releases/tag/v0.1.0) · [한국어](README.ko.md)
+[**Try the playground**](https://catuscio.github.io/lite-orb/) · [Download v0.1.1](https://github.com/catuscio/lite-orb/releases/tag/v0.1.1) · [한국어](README.ko.md)
 
 ![Five moving Lite Orb palettes on a dark background](media/demo.gif)
 
@@ -13,7 +13,7 @@ The preview uses the actual fragment shader with a looping clock. In the playgro
 Install the prebuilt package directly from GitHub Releases with npm.
 
 ```sh
-npm install https://github.com/catuscio/lite-orb/releases/download/v0.1.0/catuscio-lite-orb-0.1.0.tgz
+npm install https://github.com/catuscio/lite-orb/releases/download/v0.1.1/catuscio-lite-orb-0.1.1.tgz
 ```
 
 ```html

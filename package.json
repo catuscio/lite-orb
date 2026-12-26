@@ -1,6 +1,6 @@
 {
   "name": "@catuscio/lite-orb",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Adaptive WebGL2 status orb with a static gradient fallback",
   "license": "MIT",
   "type": "module",

@@ -184,3 +184,19 @@ test("CSS fallback updates its palette without scheduling a draw", (t) => {
   orb.destroy();
   assert.ok(child.removed);
 });
+
+test("hidden context loss invalidates the renderer before visibility resumes", (t) => {
+  const { Canvas, track, work } = browser(t);
+  const canvas = new Canvas();
+  track(attachOrb(canvas, { working: true }));
+  document.hidden = true;
+  document.dispatchEvent(new Event("visibilitychange"));
+  canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+  assert.equal(canvas.dataset.renderer, undefined);
+  assert.equal(work.size, 0);
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  assert.equal(work.size, 0);
+  document.hidden = false;
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(canvas.dataset.renderer, "webgl2");
+});
