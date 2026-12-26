@@ -1,8 +1,10 @@
 import { fragment } from "./shaders.js";
+import { Motion, type OrbActivity } from "./motion.js";
 import { orbBackground, orbPalettes, type OrbPalette } from "./palettes.js";
 import { Budget, type Options, type Pace } from "./quality.js";
 export * from "./palettes.js";
 export type { Options, Quality } from "./quality.js";
+export type { OrbActivity } from "./motion.js";
 export type OrbMode = "compact" | "ready" | "interrupted";
 // Size and drawing budget are independent of the two shader clock rates.
 const idleSpeed = 1.02;
@@ -43,6 +45,10 @@ function compile(gl: WebGL2RenderingContext) {
   const clock = gl.getUniformLocation(program, "uTime");
   const energy = gl.getUniformLocation(program, "uEnergy");
   const stopped = gl.getUniformLocation(program, "uStopped");
+  const scale = gl.getUniformLocation(program, "uScale");
+  const press = gl.getUniformLocation(program, "uPress");
+  const body = gl.getUniformLocation(program, "uBody");
+  const light = gl.getUniformLocation(program, "uLight");
   let lastRipple = 0;
   let wasStopped = false;
   return {
@@ -52,7 +58,11 @@ function compile(gl: WebGL2RenderingContext) {
       );
       gl.uniform3fv(colors, rgb);
     },
-    draw(time: number, mode: OrbMode, ripple: number) {
+    draw(time: number, mode: OrbMode, ripple: number, motion: Motion) {
+      gl.uniform1f(scale, motion.scale);
+      gl.uniform1f(press, motion.press);
+      gl.uniform4fv(body, motion.body);
+      gl.uniform4fv(light, motion.light);
       gl.uniform1f(clock, time);
       if (lastRipple !== ripple) {
         gl.uniform1f(energy, ripple);
@@ -76,11 +86,14 @@ function setViewport(
   gl: WebGL2RenderingContext,
   width: number,
   height: number,
+  scale = 1,
 ) {
   gl.viewport(0, 0, width, height);
   // At depth 4 and ray scale 0.275 the projected diameter is 93.89%.
-  // Leave a pixel for antialiasing. Never crop or rescale the viewport.
-  const inset = Math.max(0, Math.floor(Math.min(width, height) * 0.03) - 1);
+  // Leave a pixel for antialiasing. A swollen circle may use the full square.
+  const inset = scale > 1
+    ? 0
+    : Math.max(0, Math.floor(Math.min(width, height) * 0.03) - 1);
   gl.enable(gl.SCISSOR_TEST);
   gl.scissor(inset, inset, width - 2 * inset, height - 2 * inset);
 }
@@ -90,6 +103,8 @@ export interface OrbOptions extends Options {
   mode?: OrbMode;
   covered?: boolean;
   working?: boolean;
+  /** Conversation state. Takes precedence over `working` when set. */
+  activity?: OrbActivity | null;
   /** Optional normalized signal, read only while drawing. */
   energy?: (() => number) | null;
   /** Bind multiple orbs to one WebGL context. Chosen at mount time. */
@@ -131,13 +146,14 @@ function surface(canvas: HTMLCanvasElement) {
       time: number,
       mode: OrbMode,
       energy: number,
+      motion: Motion,
     ) {
       if (!program || context.isContextLost()) return false;
       const edge = dest.width;
       if (!edge) return false;
       if (copy && (canvas.width < edge || canvas.height < edge))
         canvas.width = canvas.height = edge;
-      setViewport(context, edge, edge);
+      setViewport(context, edge, edge, motion.scale);
       if (color !== palette) {
         program.setPalette(palette);
         color = palette;
@@ -148,7 +164,7 @@ function surface(canvas: HTMLCanvasElement) {
         context.clear(context.COLOR_BUFFER_BIT);
         context.enable(context.SCISSOR_TEST);
       }
-      program.draw(time, mode, energy);
+      program.draw(time, mode, energy, motion);
       if (copy) {
         copy.clearRect(0, 0, edge, edge);
         copy.drawImage(
@@ -182,6 +198,7 @@ export function attachOrb(canvas: HTMLCanvasElement, initial: OrbOptions = {}) {
       : undefined
     : surface(canvas);
   const budget = new Budget(initial);
+  const motion = new Motion();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let config = { ...initial };
   let visible = true,
@@ -195,10 +212,17 @@ export function attachOrb(canvas: HTMLCanvasElement, initial: OrbOptions = {}) {
     probe = 0;
   let calibratedAt = -Infinity;
   let dpr = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+  // An interrupted orb settles, whatever the conversation was doing.
+  const activity = (): OrbActivity =>
+    config.mode === "interrupted" ? "idle" : (config.activity ?? "idle");
   const pace = (): Pace =>
     config.mode === "compact"
       ? "compact"
-      : config.working || config.energy || ripple
+      : motion.moving ||
+          ripple ||
+          (config.activity
+            ? activity() !== "idle"
+            : config.working || config.energy)
         ? "active"
         : "idle";
   const stopped = () =>
@@ -257,6 +281,7 @@ export function attachOrb(canvas: HTMLCanvasElement, initial: OrbOptions = {}) {
       phase,
       config.mode ?? "ready",
       ripple,
+      motion,
     );
     if (ok) {
       if (canvas.dataset.renderer !== "webgl2")
@@ -294,11 +319,15 @@ export function attachOrb(canvas: HTMLCanvasElement, initial: OrbOptions = {}) {
     const seconds =
       Math.min(now - last, Math.max(150, 1000 / budget.fps(pace()) + 50)) /
       1000;
-    const value = config.energy?.() ?? Number(!!config.working);
+    const signal = config.energy?.() ?? null;
+    motion.step(seconds, activity(), signal);
+    const value = config.activity
+      ? motion.outflow
+      : (signal ?? Number(!!config.working));
     const target = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
     ripple += (target - ripple) * (1 - Math.exp(-seconds * 9));
     if (Math.abs(target - ripple) < 0.005) ripple = target;
-    phase += seconds * (idleSpeed + (workSpeed - idleSpeed) * ripple);
+    phase += seconds * (idleSpeed + (workSpeed - idleSpeed) * ripple + motion.speed);
     if (budget.sample(now, now - due, 1000 / budget.fps(pace()), pace())) {
       resize();
       due = now;
@@ -319,7 +348,10 @@ export function attachOrb(canvas: HTMLCanvasElement, initial: OrbOptions = {}) {
       return;
     }
     if (!visible || document.hidden) return;
-    if (reduced.matches) ripple = 0;
+    if (reduced.matches) {
+      ripple = 0;
+      motion.reset();
+    }
     if (!draw() || stopped()) return;
     last = due = performance.now();
     if (last - calibratedAt > 30000) measure();
@@ -369,6 +401,14 @@ export function attachOrb(canvas: HTMLCanvasElement, initial: OrbOptions = {}) {
       )
         budget.configure(config);
       refresh();
+    },
+    /** Play one press-and-rebound for a tap, a sent message or a result. */
+    pulse(strength = 1) {
+      if (stopped() || !gpu?.available()) return;
+      const waiting = pace() === "idle";
+      motion.pulse(strength);
+      // Wake the slow idle timer. An active orb already draws soon enough.
+      if (waiting && motion.moving) refresh();
     },
     stats: () => ({
       fps: stopped() || !canvas.dataset.renderer ? 0 : budget.fps(pace()),
@@ -426,6 +466,7 @@ export function createOrb(host: HTMLElement, options: OrbOptions = {}) {
       orb.update(next);
       fallback();
     },
+    pulse: orb.pulse,
     stats: orb.stats,
     destroy() {
       observer.disconnect();

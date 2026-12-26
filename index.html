@@ -70,7 +70,7 @@
         linear-gradient(var(--line),var(--line)) right bottom / 1px 14px;
       background-repeat: no-repeat;
     }
-    #orb { width: min(84%, 57svh, 530px); aspect-ratio: 1; }
+    #orb { cursor: pointer; width: min(84%, 57svh, 530px); aspect-ratio: 1; }
     .stage-top { width: calc(100% - 52px); }
     .micro { text-transform: uppercase; font: 11px/1.5 var(--mono); letter-spacing: .08em; color: var(--muted); }
     #motion { font-size: 13px; gap: 7px; min-height: 36px; }
@@ -89,11 +89,16 @@
     #palettes { display: flex; justify-content: space-between; }
     #palettes button { display: grid; justify-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 46px; }
     #palettes span { border-radius: 50%; width: clamp(36px, 4vw, 44px); aspect-ratio: 1; margin: 5px; }
+    #palettes b { font-weight: inherit; font-size: 13px; }
+    #palettes small { font-size: 11px; margin-top: -8px; }
     #palettes [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
     #palettes [aria-pressed="true"] span { outline: 2px solid var(--ink); outline-offset: 3px; }
-    #states { display: flex; padding: 4px; background: var(--rail); border-radius: 12px; }
-    #states button { flex: 1; border-radius: 9px; height: 36px; color: var(--muted); font-size: 14px; }
+    #states { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; background: var(--rail); border-radius: 12px; }
+    #states button { border-radius: 9px; height: 36px; color: var(--muted); font-size: 14px; }
     #states [aria-pressed="true"] { color: var(--ink); background: var(--selected); box-shadow: 0 1px 4px #0001; font-weight: 550; }
+    .actions { gap: 10px; margin: -12px 0 24px; }
+    .actions button { flex: 1; height: 38px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+    .actions button:hover, .actions [aria-pressed="true"] { background: var(--rail); }
     select { font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 145px; }
     option { background: var(--paper); }
     .frame { margin: 20px 0 8px; }
@@ -159,10 +164,17 @@
         <legend>State</legend>
         <div id="states">
           <button data-state="idle">Idle</button>
+          <button data-state="listening">Listening</button>
+          <button data-state="thinking">Thinking</button>
+          <button data-state="speaking">Speaking</button>
           <button data-state="working">Working</button>
           <button data-state="interrupted">Interrupted</button>
         </div>
       </fieldset>
+      <div class="row actions">
+        <button id="pulse">Pulse</button>
+        <button id="mic" aria-pressed="false">Use microphone</button>
+      </div>
       <div class="row">
         <label for="quality">Quality</label>
         <select id="quality">
@@ -187,8 +199,9 @@
   </main>
   <script type="module">
     import { createOrb, orbPalettes, orbBackground } from "./dist/orb.js";
+    import { audioEnergy } from "./dist/audio.js";
     const $ = (id) => document.getElementById(id);
-    const config = {palette:"citrus", mode:"ready", working:true, quality:"auto", maxFPS:60, covered:false};
+    const config = {palette:"citrus", mode:"ready", working:false, activity:"listening", quality:"auto", maxFPS:60, covered:false};
     const orb = createOrb($("orb"), config);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const motion = $("motion");
@@ -198,7 +211,12 @@
       const button = document.createElement("button");
       const swatch = document.createElement("span");
       swatch.style.background = orbBackground(key);
-      button.append(swatch, key[0].toUpperCase() + key.slice(1));
+      const name = document.createElement("b");
+      name.lang = "ko";
+      name.textContent = orbPalettes[key].ko;
+      const roman = document.createElement("small");
+      roman.textContent = orbPalettes[key].en;
+      button.append(swatch, name, roman);
       button.dataset.palette = key;
       button.onclick = () => set({palette:key});
       $("palettes").append(button);
@@ -207,6 +225,7 @@
     for (const button of states) {
       button.onclick = () => set({
         working: button.dataset.state === "working",
+        activity: ["listening", "thinking", "speaking"].includes(button.dataset.state) ? button.dataset.state : null,
         mode: button.dataset.state === "interrupted" ? "interrupted" : "ready",
       });
     }
@@ -216,6 +235,39 @@
       const dark = document.documentElement.toggleAttribute("data-dark");
       $("theme").setAttribute("aria-pressed", dark);
     };
+    $("pulse").onclick = $("orb").onclick = () => orb.pulse();
+    // The microphone stays in this page. Audio is measured, never recorded or sent.
+    let mic, opening = false;
+    function closeMic() {
+      mic?.stream.getTracks().forEach((track) => track.stop());
+      mic?.context.close();
+      mic = undefined;
+      orb.update({energy: null});
+      $("mic").setAttribute("aria-pressed", "false");
+      $("mic").textContent = "Use microphone";
+    }
+    $("mic").onclick = async () => {
+      if (opening) return;
+      if (mic) return closeMic();
+      opening = true;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+        const context = new AudioContext();
+        mic = {stream, context};
+        await context.resume();
+        const analyser = context.createAnalyser();
+        context.createMediaStreamSource(stream).connect(analyser);
+        orb.update({energy: audioEnergy(analyser, 5)});
+        $("mic").setAttribute("aria-pressed", "true");
+        $("mic").textContent = "Stop microphone";
+        if (!config.activity) set({working: false, mode: "ready", activity: "listening"});
+      } catch {
+        closeMic();
+        $("mic").textContent = "Microphone unavailable";
+      } finally {
+        opening = false;
+      }
+    };
     motion.onclick = () => set({covered: !config.covered});
     function set(next) {
       Object.assign(config, next);
@@ -223,7 +275,7 @@
       render();
     }
     function render() {
-      const state = config.working ? "working" : config.mode === "ready" ? "idle" : "interrupted";
+      const state = config.activity ?? (config.working ? "working" : config.mode === "ready" ? "idle" : "interrupted");
       for (const b of states) b.setAttribute("aria-pressed", b.dataset.state === state);
       for (const b of $("palettes").children) b.setAttribute("aria-pressed", b.dataset.palette === config.palette);
       $("value").value = config.maxFPS + " fps";
@@ -271,6 +323,7 @@
     window.addEventListener("pagehide", (event) => {
       if (!event.persisted) {
         clearInterval(poll);
+        closeMic();
         orb.destroy();
       }
     });

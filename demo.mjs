@@ -6,7 +6,7 @@ const host = "127.0.0.1";
 const routes = new Map([
   ["/", "index.html"],
   ["/index.html", "index.html"],
-  ...["orb", "palettes", "quality", "shaders"].map((name) => [
+  ...["orb", "audio", "motion", "palettes", "quality", "shaders"].map((name) => [
     `/dist/${name}.js`,
     `dist/${name}.js`,
   ]),

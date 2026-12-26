@@ -200,3 +200,33 @@ test("hidden context loss invalidates the renderer before visibility resumes", (
   document.dispatchEvent(new Event("visibilitychange"));
   assert.equal(canvas.dataset.renderer, "webgl2");
 });
+
+test("a pulse wakes a visible orb and is ignored while paused or destroyed", (t) => {
+  const { Canvas, track, reduced, work } = browser(t);
+  const orb = track(attachOrb(new Canvas()));
+  const idle = orb.stats().fps;
+  orb.pulse();
+  assert.ok(orb.stats().fps > idle);
+  reduced.matches = true;
+  reduced.dispatchEvent(new Event("change"));
+  orb.pulse();
+  assert.equal(work.size, 0);
+  reduced.matches = false;
+  reduced.dispatchEvent(new Event("change"));
+  assert.equal(orb.stats().fps, idle);
+  orb.destroy();
+  orb.pulse();
+  assert.equal(work.size, 0);
+});
+
+test("activity overrides working and interruption settles it", (t) => {
+  const { Canvas, track } = browser(t);
+  const orb = track(attachOrb(new Canvas()));
+  const idle = orb.stats().fps;
+  orb.update({ working: true, activity: "idle" });
+  assert.equal(orb.stats().fps, idle);
+  orb.update({ activity: "listening" });
+  assert.ok(orb.stats().fps > idle);
+  orb.update({ mode: "interrupted" });
+  assert.equal(orb.stats().fps, idle);
+});

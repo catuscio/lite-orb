@@ -36,8 +36,27 @@ console.log(orb.stats());
 
 실제 해상도는 요소 너비와 픽셀 밀도(최대 3배)에 맞춰 제한됩니다. 화면 밖이나 숨은 탭에서는 정지하며 동작 줄이기 설정과 가려진 상태에서는 정지 화면을 유지합니다. WebGL2를 사용할 수 없으면 CSS 그라데이션을 표시합니다. 표시하는 fps는 목표값이며 GPU 사용 시간이나 전력 소모를 측정하지 않습니다.
 
+## 대화 상태와 반응
+
+```js
+orb.update({ activity: "listening", energy: audioEnergy(micAnalyser, 5) });
+orb.update({ activity: "thinking", energy: null });
+orb.update({ activity: "speaking", energy: audioEnergy(voiceAnalyser, 3) });
+orb.update({ activity: "idle", energy: null });
+orb.pulse(); // 탭, 전송, 완료 같은 단발 반응. 세기는 0~1
+```
+
+- `listening`은 목소리 크기에 맞춰 물결과 빛이 가장자리에서 중심으로 모입니다.
+- `thinking`은 내부 색이 기울어진 축을 따라 소용돌이칩니다.
+- `speaking`은 말소리에 맞춰 내부 파형이 일렁이고 중심이 밝아집니다.
+
+모든 상태에서 내부 색이 깊은 곳에서 앞으로 솟아 퍼졌다가 다시 뒤로 가라앉으며 대류하고, 활동 중에는 더 활발해집니다. 구는 항상 완전한 원을 유지하고 크기만 몇 퍼센트 안에서 부드럽게 변합니다.
+
+`energy`가 없으면 말하기는 가상의 말 리듬으로 움직이고 듣기는 잔잔하게 유지됩니다. `activity`는 `working`보다 우선하며 `null`로 설정하면 `working`을 다시 따릅니다. 정지 상태나 동작 줄이기 설정에서는 `pulse()`를 무시합니다. React에서는 `pulseKey` 값이 바뀔 때마다 한 번 반응합니다.
+
 ## 선택 기능
 
+- 팔레트는 제비꽃 Jebikkot(`lilac`), 봄빛 Bombit(`sorbet`), 노을 Noeul(`sunset`), 유자 Yuja(`citrus`, 기본값), 바다 Bada(`ocean`)입니다. 표시 이름은 `orbPalettes[key].ko`와 `.en`에 있습니다.
 - 생성 시 `shared: true`로 여러 오브가 하나의 WebGL 컨텍스트를 공유합니다. 프레임마다 캔버스 복사가 추가됩니다.
 - React는 `@catuscio/lite-orb/react`의 `Orb`를 사용합니다. Vue와 Svelte는 [사용 예시](README.md#vue-and-svelte)를 참고하세요.
 - `@catuscio/lite-orb/audio`의 `audioEnergy`는 이미 연결된 분석 노드의 음량을 읽습니다. 마이크를 켜거나 소리를 전송하지 않습니다.

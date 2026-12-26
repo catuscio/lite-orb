@@ -5,6 +5,8 @@ export interface OrbProps extends OrbOptions {
   size?: number | string;
   className?: string;
   style?: CSSProperties;
+  /** Plays one pulse whenever this value changes after mount. */
+  pulseKey?: string | number;
 }
 export function Orb({
   size = 240,
@@ -14,11 +16,13 @@ export function Orb({
   palette,
   mode,
   working,
+  activity,
   covered,
   energy,
   quality,
   maxFPS,
   maxResolution,
+  pulseKey,
 }: OrbProps) {
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<ReturnType<typeof createOrb> | null>(null);
@@ -34,6 +38,7 @@ export function Orb({
       palette,
       mode,
       working,
+      activity,
       covered,
       energy,
       quality,
@@ -48,12 +53,19 @@ export function Orb({
     palette,
     mode,
     working,
+    activity,
     covered,
     energy,
     quality,
     maxFPS,
     maxResolution,
   ]);
+  const lastPulse = useRef(pulseKey);
+  useEffect(() => {
+    if (lastPulse.current === pulseKey) return;
+    lastPulse.current = pulseKey;
+    instance.current?.pulse();
+  }, [pulseKey]);
   return createElement("div", {
     ref: host,
     className,

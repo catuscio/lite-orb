@@ -54,7 +54,7 @@ These are ceilings. Auto starts at balanced and can step up after sustained head
 
 ## Controls
 
-- `palette` selects `lilac`, `sorbet`, `sunset`, `citrus` (default) or `ocean`.
+- `palette` selects `lilac` (제비꽃, Jebikkot), `sorbet` (봄빛, Bombit), `sunset` (노을, Noeul), `citrus` (유자, Yuja, default) or `ocean` (바다, Bada). `orbPalettes[key].ko` and `.en` hold the display names.
 - `mode` selects `ready` (default), `compact` for smaller controls or `interrupted` for muted colors. Size the host separately.
 - `working` eases into faster movement. `covered` pauses animation under your own overlays.
 - `quality`, `maxFPS` and `maxResolution` set upper limits. Resolution is the square's backing width in pixels.
@@ -62,6 +62,24 @@ These are ceilings. Auto starts at balanced and can step up after sustained head
 - `update(partial)` changes any option except `shared`. `stats()` returns the target `fps`, backing `size`, estimated `hz`, quality `level` (0–3) and `renderer`. Call `destroy()` to release listeners and remove the canvas.
 
 For an existing canvas, use `attachOrb(canvas, options)` with explicit CSS dimensions. It leaves the canvas in place. Supply a fallback behind it and hide it while the canvas has `data-renderer="webgl2"`.
+
+## Activity and pulses
+
+```js
+orb.update({ activity: "listening", energy: audioEnergy(micAnalyser, 5) });
+orb.update({ activity: "thinking", energy: null });
+orb.update({ activity: "speaking", energy: audioEnergy(voiceAnalyser, 3) });
+orb.update({ activity: "idle", energy: null });
+orb.pulse(); // A tap, a sent message or a result. Optional strength from 0 to 1.
+```
+
+| Activity | Movement |
+| --- | --- |
+| `listening` | Rings and light travel from the rim to the centre, growing with the voice. |
+| `thinking` | Pigment swirls about a tilted axis. |
+| `speaking` | Waves run across the interior with each syllable while the core lights up. |
+
+Pigment slowly convects in every state, welling up from the depth, spreading across the front and sinking back, and activity makes it livelier. Without `energy`, speaking follows a synthetic cadence and listening stays quiet. Set `energy: null` to clear a previous signal. `activity` takes precedence over `working`; set it to `null` to return to the `working` flag. Transitions are eased and the circle never distorts. Its size breathes by a few percent within the canvas. Interrupted mode settles the activity. Pulses are ignored while the orb is paused or motion is reduced.
 
 ## React
 
@@ -73,7 +91,7 @@ export function Status({ busy }: { busy: boolean }) {
 }
 ```
 
-The adapter accepts the same options plus `className`, `style` and `size`. It mounts after hydration and cleans up on unmount.
+The adapter accepts the same options plus `className`, `style`, `size` and `pulseKey`. Changing `pulseKey` plays one pulse, for example `pulseKey={messages.length}`. It mounts after hydration and cleans up on unmount.
 
 ## Vue and Svelte
 
